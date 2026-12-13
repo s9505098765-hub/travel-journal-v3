@@ -1,0 +1,69 @@
+旅程手帳｜朋友共編版（Firebase 雲端同步）
+====================================
+
+【能做什麼】
+✓ 手機新增／修改／刪除旅遊日期
+✓ 記錄時間、行程、景點、餐飲、住宿、交通、地點、備註
+✓ 地點直接開 Google Maps
+✓ 建立多個旅程、快速切換
+✓ 產生共編邀請連結，傳給 LINE 朋友
+✓ 多台裝置同時編輯，Firestore 即時同步
+✓ 匯入舊版旅程 JSON、匯出 JSON 備份、分享文字、列印
+✓ 加入 iPhone / Android 手機主畫面
+
+【重要：尚未連結 Firebase 前，只能本機預覽，無法多人同步】
+
+一、上傳網站
+1. 解壓縮本 ZIP（或以 ZIP 網站壓縮檔部署），保留 index.html / app.js / style.css 等全部檔案。
+2. 前往 https://app.netlify.com/drop 或其他靜態網站代管服務，部署網站根目錄。
+3. 用 Safari／Chrome 打開取得的 HTTPS 網址。
+4. 初次畫面可以先使用「本機預覽」測試。
+
+二、建立 Firebase 雲端資料庫（建立者只需做一次）
+1. 前往 https://console.firebase.google.com ，新增專案。
+2. 在專案設定裡新增「Web 網頁應用程式 </>」，取得 firebaseConfig 程式碼。
+3. Authentication → Sign-in method → 啟用「匿名」登入，儲存。
+4. Firestore Database → 建立資料庫，選擇你要的地區，選用正式／Production 模式。
+5. Firestore Database → 規則（Rules），完整複製本壓縮檔的 firestore.rules，貼上並【發布】。
+6. 回到網站，點「啟用朋友共編」，在設定欄貼上整段 firebaseConfig，點「連結 Firebase」。
+7. 出現已連線後點「建立旅程」，新增日期與行程。
+
+三、邀請朋友一起編輯
+1. 在共編旅程首頁按右上角「➦」，選「建立共編邀請連結」。
+2. 點「複製連結」或「分享給朋友」，貼到 LINE。
+3. 朋友用自己的手機開啟連結，網站會自動載入 Firebase 設定，匿名加入旅程。
+4. 朋友新增或修改行程，兩台手機便會透過 Firestore 更新畫面。
+5. 換瀏覽器、清除網站資料，匿名身分可能改變；請複製 LINE 裡的完整共編邀請連結在 Safari/Chrome 開啟，或使用網站「⋯ → 使用共編連結重新加入」。
+6. V2.1：已加入後保留網址的 #join= 邀請資訊，方便從 LINE 再轉到 Safari，但建議另外收藏原始 LINE 邀請訊息。
+
+四、加入手機主畫面
+- iPhone：用 Safari 開網站 → 分享 → 加入主畫面。
+- Android：用 Chrome 開網站 → 選單 → 加入主畫面／安裝。
+- 建議先用 Safari/Chrome 點一次邀請連結並加入旅程，再從同一瀏覽器加入主畫面。
+
+【資料與安全注意】
+- 此版使用 Firebase 的匿名身分驗證，不需朋友註冊帳號。匿名使用者的身分儲存於當前瀏覽器，清除資料後無法保證恢復原身分。
+- 邀請連結就是編輯權限，不是公開瀏覽連結。任何拿到連結的人都可加入修改，請勿貼到公開社群。
+- 已經加入的朋友會持續具有編輯權限；目前版本不提供移除成員、不同權限或撤銷既有權限的操作介面。
+- Firebase API key / firebaseConfig 是網頁公開設定，不是服務帳戶的私密金鑰；安全性依賴 Firestore Security Rules。請勿使用「allow read, write: if true」測試規則。
+- Firestore / Authentication 受免費配額與各專案設定限制，超過額度可能產生費用或服務受限，請留意帳務。
+- 不支援離線共同編輯的衝突合併；同時修改同一欄位時，最後成功寫入雲端的版本會生效。
+- 刪除任何日期、行程都會影響全體，請定期匯出備份。
+- 已經部署的網站若要升級，請保持原網站網址或妥善轉址；不同網址的匿名身分可能不相同。
+- 在本機預覽的資料不會自動傳到 Firebase。完成雲端連線後請用「⋯ → 匯入」導入舊版 JSON 備份。
+
+技術：純前端 HTML/CSS/JavaScript、Firebase JS SDK 13.1.0、Firebase Authentication 匿名登入、Cloud Firestore、快照監聽。
+
+
+【V2.2：讓 LINE 點邀請連結直接開 Safari／Chrome】
+已將新邀請連結改成 ?openExternalBrowser=1#join=...&cfg=...。
+請將 ZIP 解壓縮，更新到原 Netlify 專案（不要新增網站或換網址）。
+更新後，從「邀請朋友 → 建立共編邀請連結」重新取得連結，再傳 LINE；朋友直接點開後可在外部瀏覽器自動加入同一旅程。
+舊邀請網址仍有效，但不會自帶外部瀏覽器設定；可在 #join= 前手動加上 ?openExternalBrowser=1。
+重要：連結必須包含 #join 和 cfg，單獨分享首頁無法跨瀏覽器取得共編權限。
+若 LINE 尚未改用外部瀏覽器：iPhone 可在 LINE 設定 → LINE Labs → 使用預設瀏覽器開啟連結。
+本次不更動 Firebase 設定及原本雲端資料。
+
+
+【V2.3 iPhone 主畫面 APP 修正】
+在 Safari 從「完整共編邀請網址」（包含 #join=）進入旅程，確定資料顯示後，於 Safari 分享 → 加入主畫面。這版會嘗試讓新桌面 APP 自動接收首次安裝前的共編邀請資料。若仍然空白，可在桌面 APP 內點右上角「⋯」→「使用共編連結重新加入」，貼上完整連結一次。成功後關閉再開桌面 APP，應持續顯示同一趟旅程。舊桌面圖示請先移除再重新加入。

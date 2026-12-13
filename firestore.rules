@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function memberPath(tripId, uid) {
+      return /databases/$(database)/documents/trips/$(tripId)/members/$(uid);
+    }
+    function isMember(tripId) {
+      return signedIn() && exists(memberPath(tripId, request.auth.uid));
+    }
+    function isOwner(tripId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/trips/$(tripId)).data.ownerUid == request.auth.uid;
+    }
+    function canEdit(tripId) {
+      return isOwner(tripId) || isMember(tripId);
+    }
+    function validTrip() {
+      return request.resource.data.keys().hasAll(['title', 'destination', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['title', 'destination', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 70 &&
+        request.resource.data.destination is string && request.resource.data.destination.size() <= 100;
+    }
+    function validDay() {
+      return request.resource.data.keys().hasAll(['date', 'title', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['date', 'title', 'updatedAt']) &&
+        request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        request.resource.data.title is string && request.resource.data.title.size() <= 70;
+    }
+    function validPlan() {
+      return request.resource.data.keys().hasAll(['dayId', 'title', 'time', 'place', 'category', 'note', 'created', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['dayId', 'title', 'time', 'place', 'category', 'note', 'created', 'updatedBy', 'updatedAt', 'sortOrder']) &&
+        request.resource.data.dayId is string && request.resource.data.dayId.size() <= 100 &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120 &&
+        request.resource.data.time is string && request.resource.data.time.size() <= 8 &&
+        request.resource.data.place is string && request.resource.data.place.size() <= 180 &&
+        request.resource.data.note is string && request.resource.data.note.size() <= 2000 &&
+        request.resource.data.category in ['sight', 'food', 'transport', 'hotel', 'shop', 'other'] &&
+        request.resource.data.created is number &&
+        request.resource.data.get('sortOrder', 0) is int &&
+        request.resource.data.get('sortOrder', 0) >= 0 &&
+        request.resource.data.get('sortOrder', 0) <= 1000000000 &&
+        request.resource.data.updatedBy == request.auth.uid;
+    }
+
+    match /trips/{tripId} {
+      allow get: if signedIn() && (resource.data.ownerUid == request.auth.uid || isMember(tripId));
+      allow list: if false;
+      allow create: if signedIn() && validTrip() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if canEdit(tripId) && validTrip() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'destination', 'updatedAt']);
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if signedIn() && (request.auth.uid == memberUid || canEdit(tripId));
+        allow list: if canEdit(tripId);
+        allow create: if signedIn() && memberUid == request.auth.uid &&
+          request.resource.data.keys().hasAll(['role', 'joinedAt']) &&
+          request.resource.data.keys().hasOnly(['role', 'joinedAt', 'inviteCode']) &&
+          ((isOwner(tripId) && request.resource.data.role == 'owner') ||
+          (request.resource.data.role == 'editor' &&
+           request.resource.data.inviteCode is string &&
+           get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.tripId == tripId));
+        allow update, delete: if false;
+      }
+      match /expenses/{expenseId} {
+        allow read, delete: if canEdit(tripId);
+        allow create, update: if canEdit(tripId) &&
+          request.resource.data.keys().hasOnly(['title','date','category','payer','currency','amount','rate','total','shares']) &&
+          request.resource.data.title is string && request.resource.data.title.size() <= 100 &&
+          request.resource.data.payer is string && request.resource.data.payer.size() <= 40 &&
+          request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+          request.resource.data.category in ['餐飲','住宿','交通','門票','購物','其他','結清轉帳'] &&
+          request.resource.data.currency is string && request.resource.data.amount is number && request.resource.data.amount > 0 &&
+          request.resource.data.rate is number && request.resource.data.rate > 0 &&
+          request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 100000000000 &&
+          request.resource.data.shares is list && request.resource.data.shares.size() > 0 && request.resource.data.shares.size() <= 30;
+      }
+      match /days/{dayId} {
+        allow read: if canEdit(tripId);
+        allow create, update: if canEdit(tripId) && validDay();
+        allow delete: if canEdit(tripId);
+      }
+      match /plans/{planId} {
+        allow read: if canEdit(tripId);
+        allow create, update: if canEdit(tripId) && validPlan();
+        allow delete: if canEdit(tripId);
+      }
+    }
+
+    match /invites/{inviteCode} {
+      // Share links contain an unguessable Firestore document ID. Never allow listing all invites.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasAll(['tripId', 'createdBy', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['tripId', 'createdBy', 'createdAt']) &&
+        request.resource.data.tripId is string &&
+        request.resource.data.createdBy == request.auth.uid &&
+        canEdit(request.resource.data.tripId);
+      allow delete: if canEdit(resource.data.tripId);
+      allow update: if false;
+    }
+  }
+}

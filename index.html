@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#153b4c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="旅程共編">
+  <meta name="description" content="和朋友一起規劃旅遊，新增日期、地點、行程，手機即時同步。">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <title>旅程手帳｜V3.0｜朋友共編時間軸</title>
+</head>
+<body>
+<main class="shell">
+  <header class="header">
+    <div class="logo"><span class="logo-icon">✈</span><span>旅程手帳 <span style="font-size:11px;color:var(--teal)">V3.0 · 旅遊分帳</span></span></div>
+    <div class="head-actions">
+      <button class="iconbtn" id="shareBtn" aria-label="邀請朋友一起編輯" title="邀請朋友">➦</button>
+      <button class="iconbtn" id="moreBtn" aria-label="設定與備份" title="設定與備份">⋯</button>
+    </div>
+  </header>
+  <div id="cloudNotice" class="notice" role="status">
+    <div><strong id="noticeHeading">🔒 目前是個人預覽模式</strong><p id="noticeText">可以試著新增行程；要讓朋友一起修改，需要先完成雲端設定。</p></div>
+    <button class="btn primary" id="noticeAction">啟用朋友共編</button>
+  </div>
+  <div id="tripBar" class="trip-bar" hidden>
+    <span class="cloud-status"><span class="status-dot online" id="statusDot"></span><span id="statusText">已連線</span></span>
+    <select id="tripSelect" aria-label="切換旅程"></select>
+    <button class="btn" id="newTripBtn">＋ 新旅程</button>
+  </div>
+  <div id="noTrip" class="prompt-card" hidden>
+    <div style="font-size:42px">🧳</div><h3>建立你的第一趟共編旅行</h3>
+    <p>把行程放在雲端，之後傳一個邀請連結給朋友，大家就能共同安排。</p>
+    <button class="btn primary" id="createFirstTrip">＋ 建立旅程</button>
+    <button class="btn" data-action="join-invite" style="margin-top:12px">🔗 已有邀請連結？重新加入旅程</button>
+  </div>
+  <div id="mainApp">
+    <section class="hero" aria-label="旅遊資訊">
+      <div class="eyebrow">OUR TRAVEL JOURNAL · LIVE COLLABORATION</div>
+      <h1 class="hero-title" id="tripTitle">我的旅行</h1>
+      <div class="hero-place">📍 <span id="tripDestination">一起探索世界</span></div>
+      <div class="meta-pills"><span class="meta-pill" id="collabPill">📱 僅此手機</span><span class="meta-pill" id="memberPill">👥 邀朋友共編</span></div>
+      <div class="hero-bottom"><span class="hero-meta" id="tripPeriod">把每一天的精彩，收進這裡。</span><button class="light-btn" id="editTripBtn">編輯旅程 ↗</button></div>
+    </section>
+    <button class="btn primary" style="width:100%;margin:12px 0" data-action="ledger">💰 旅遊分帳與記帳</button><div class="statistics"><div class="stat"><div class="amount" id="dayCount">0</div><div class="caption">旅遊天數</div></div><div class="stat"><div class="amount" id="planCount">0</div><div class="caption">安排的行程</div></div></div>
+    <section>
+      <div class="section-header"><div><h2>每日行程</h2><p class="section-desc">手機拖曳排序 · 時間軸 · Google Maps 導航</p></div><div class="toolbar"><button class="btn" id="addDateDesktop">＋ 新增日期</button><button class="btn primary" id="addPlanDesktop">＋ 新增行程</button></div></div>
+      <div class="feature-intro">⠿ 按住行程左側可拖曳，點「今日路線」就能開啟 Google Maps</div>
+      <nav class="day-tabs" id="dayTabs" aria-label="日期快速導覽"></nav>
+      <div class="days" id="days"></div>
+    </section>
+    <p class="footnote" id="footnote">預覽資料僅儲存在目前手機。完成 Firebase 設定後，才會啟用跨裝置共編。</p>
+  </div>
+</main>
+<div class="bottom-bar" id="bottomBar"><button class="btn" id="addDateMobile">＋ 日期</button><button class="btn primary" id="addPlanMobile">＋ 新增行程</button></div>
+<div id="modalOverlay" class="modal-backdrop" role="presentation"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><h2 id="modalTitle"></h2><button class="close" id="closeModal" aria-label="關閉">×</button></div><div id="modalBody"></div></div></div>
+<div id="toast" role="status" aria-live="polite"></div><input type="file" id="importInput" accept=".json,application/json" hidden>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
