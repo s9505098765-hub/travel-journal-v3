@@ -1,0 +1,9 @@
+const token=localStorage.getItem('tj-worker-token')||Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('tj-worker-token',token);
+export async function api(op,args={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({op,...args})});const v=await r.json();if(!r.ok)throw Error(v.error||'雲端連線失敗');return v;}
+export const doc=(r,...p)=>{const a=[...(r.path||[]),...p];if(a.length%2)a.push(crypto.randomUUID());return {path:a,id:a.at(-1)};};export const collection=(r,...p)=>({path:[...(r.path||[]),...p]});
+const snap=(id,v)=>({id,exists:()=>v!==null,data:()=>v});const list=v=>({docs:v.map(x=>snap(x.id,x.data)),size:v.length});
+export const getDoc=async r=>snap(r.id,await api('get',{path:r.path}));export const getDocFromServer=getDoc;export const getDocsFromServer=async r=>list(await api('list',{path:r.path}));
+export const serverTimestamp=()=>Date.now();export const deleteField=()=>null;
+const write=(kind,r,data)=>({kind,path:r.path,data});const commit=ops=>api('write',{ops});export const setDoc=(r,d)=>commit([write('set',r,d)]);export const updateDoc=(r,d)=>commit([write('update',r,d)]);export const deleteDoc=r=>commit([write('delete',r)]);
+export function writeBatch(){const ops=[];return {set:(r,d)=>ops.push(write('set',r,d)),update:(r,d)=>ops.push(write('update',r,d)),delete:r=>ops.push(write('delete',r)),commit:()=>commit(ops)};}
+export function onSnapshot(r,cb,err){let stopped=false,last='',running=false;async function tick(){if(stopped||running)return;running=true;try{const v=await api(r.path.length%2?'list':'get',{path:r.path});const s=JSON.stringify(v);if(!stopped&&s!==last){last=s;cb(r.path.length%2?list(v):snap(r.id,v));}}catch(e){if(!stopped)err?.(e);}finally{running=false;}}tick();const timer=setInterval(tick,4000);return ()=>{stopped=true;clearInterval(timer);};}

@@ -1,7 +1,4 @@
-import { initializeApp, deleteApp } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-auth.js';
-import { getFirestore, doc, collection, getDoc, getDocsFromServer, getDocFromServer, setDoc, deleteDoc, updateDoc, onSnapshot, writeBatch, serverTimestamp, deleteField } from 'https://www.gstatic.com/firebasejs/13.1.0/firebase-firestore.js';
-
+import {api,doc,collection,getDoc,getDocsFromServer,getDocFromServer,setDoc,deleteDoc,updateDoc,onSnapshot,writeBatch,serverTimestamp,deleteField} from './cloud.js';
 'use strict';
 const $ = id => document.getElementById(id);
 const KEY_DEMO = 'travel-journal-collab-demo-v1';
@@ -55,7 +52,7 @@ function mapRoute(points,mode='driving'){
 const niceDate=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return s; const [y,m,d]=s.split('-').map(Number);return new Intl.DateTimeFormat('zh-TW',{month:'numeric',day:'numeric',weekday:'short'}).format(new Date(y,m-1,d));};
 const nextDate=()=>{const ds=byDate(),v=ds.length?ds.at(-1).date:new Date().toLocaleDateString('en-CA');const [y,m,d]=v.split('-').map(Number);const dt=ds.length?new Date(y,m-1,d+1):new Date();return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;};
 function toast(s){const e=$('toast');e.textContent=s;e.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove('visible'),3600);}
-function fail(e, pre='操作失敗'){console.error(e);let msg=e?.code==='permission-denied'?'權限不足：請確認 Firestore 規則已貼上並發布':e?.code==='unavailable'?'目前無法連線，請檢查網路':e?.code==='auth/operation-not-allowed'?'請先在 Firebase 啟用「匿名」登入':e?.message||'請確認網路與雲端設定';toast(`${pre}：${msg}`);}
+function fail(e, pre='操作失敗'){console.error(e);let msg=e?.code==='permission-denied'?'權限不足：請確認 D1 規則已貼上並發布':e?.code==='unavailable'?'目前無法連線，請檢查網路':e?.code==='auth/operation-not-allowed'?'請先在 Cloudflare 啟用「匿名」登入':e?.message||'請確認網路與雲端設定';toast(`${pre}：${msg}`);}
 function setNotice(mode, heading, detail, button){const el=$('cloudNotice');el.className='notice'+(mode?' '+mode:'');$('noticeHeading').textContent=heading;$('noticeText').textContent=detail;$('noticeAction').textContent=button;el.hidden=false;}
 function saveDemo(){try{localStorage.setItem(KEY_DEMO,JSON.stringify(state));}catch{toast('本機儲存空間不足')}render();}
 function saveTrips(){localStorage.setItem('travel-journal-trips-'+config.projectId,JSON.stringify(tripIds));localStorage.setItem('travel-journal-tripnames-'+config.projectId,JSON.stringify(tripNames));}
@@ -85,7 +82,7 @@ function render(){
    ${expanded?`<div class="reorder-hint">按住左側 ⠿ 拖曳排序；也能用 ↑ ↓ 移動。${connected?'排序會同步給所有朋友。':'目前只在這部手機保存。'} ${isCustom?`<button class="reset-sort" data-action="reset-sort" data-id="${esc(d.id)}">恢復時間排序</button>`:''}</div>`:''}
    <div class="plan-list timeline-list" data-sort-day="${esc(d.id)}">${body}</div><button class="add-in-day" data-action="new-plan" data-id="${esc(d.id)}">＋ 加入這天的行程</button></section>`;
  }).join(''):`<div class="empty"><div class="empty-ill">🧳</div><h3>新的旅程，從這裡開始</h3><p>先新增日期，再安排景點、餐廳、住宿和交通。${connected?'邀請朋友一起填行程更快！':''}</p><button class="btn primary" data-action="new-date">＋ 新增第一個日期</button></div>`;
- $('footnote').textContent=connected?'☁️ 行程與排序即時同步到共用 Firebase。想變更先後順序，按住左側 ⠿ 拖曳即可。':'⚠️ 目前是本機預覽，內容不會同步到朋友手機。請啟用 Firebase 共編。';
+ $('footnote').textContent=connected?'☁️ 行程與排序即時同步到共用 Cloudflare。想變更先後順序，按住左側 ⠿ 拖曳即可。':'⚠️ 目前是本機預覽，內容不會同步到朋友手機。請啟用 Cloudflare 共編。';
  renderTripBar();
 }
 function renderMode(){
@@ -95,7 +92,7 @@ function renderMode(){
  $('bottomBar').style.display=connected&&!currentTripId?'none':'';
  $('shareBtn').hidden=connected&&!currentTripId;
  if(connected){$('statusText').textContent='已連線';$('statusDot').classList.add('online');setNotice('online','☁️ 已啟用朋友共編','傳邀請連結給朋友後，就能用不同手機同步新增與修改行程。','邀請朋友');}
- else{setNotice('','🔒 本機預覽模式','目前只存在這支手機。連接 Firebase 後即可多人共編。','啟用朋友共編');}
+ else{setNotice('','🔒 本機預覽模式','目前只存在這支手機。連接 Cloudflare 後即可多人共編。','啟用朋友共編');}
  render();
 }
 function modal(title,body){lastFocus=document.activeElement;$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modalOverlay').classList.add('active');document.body.style.overflow='hidden';const first=$('modalBody').querySelector('input,select,textarea,button');if(first)setTimeout(()=>first.focus({preventScroll:true}),50);}
@@ -106,95 +103,10 @@ function dateModal(id=null){const d=state.days.find(x=>x.id===id);modal(d?'編�
 function planModal(id=null, dayId=null){const p=state.plans.find(x=>x.id===id),days=byDate();if(!days.length){toast('請先新增日期');dateModal();return;}const selected=p?.dayId||dayId||days[0].id;
  modal(p?'編輯行程':'新增行程',`<form id="planForm" class="fields" data-id="${esc(id||'')}"><div class="field"><label for="fPlanDay">哪一天 *</label><select id="fPlanDay" required>${days.map((d,i)=>`<option value="${esc(d.id)}" ${d.id===selected?'selected':''}>DAY ${i+1}｜${esc(d.date)}${d.title?'｜'+esc(d.title):''}</option>`).join('')}</select></div><div class="two"><div class="field"><label for="fTime">時間（可留空）</label><input type="time" id="fTime" value="${esc(p?.time||'')}"></div><div class="field"><label for="fCategory">行程類型</label><select id="fCategory">${Object.entries(labels).map(([k,v])=>`<option value="${k}" ${(p?.category||'sight')===k?'selected':''}>${v}</option>`).join('')}</select></div></div><div class="field"><label for="fPlanTitle">行程名稱 *</label><input id="fPlanTitle" required maxlength="120" placeholder="例：入住飯店、吃拉麵、逛商店街" value="${esc(p?.title||'')}"></div><div class="field"><label for="fPlace">地點（點擊可開地圖）</label><input id="fPlace" maxlength="180" placeholder="例：博多車站、豪斯登堡" value="${esc(p?.place||'')}"></div><div class="field"><label for="fNote">備註（交通、門票、預約事項）</label><textarea id="fNote" maxlength="2000">${esc(p?.note||'')}</textarea></div>${p?`<button type="button" class="btn danger" data-action="delete-plan" data-id="${esc(p.id)}">刪除此行程</button>`:''}${buttons()}</form>`);
 }
-function setupModal(){modal('啟用雲端共編',`<p class="helper">第一次需要建立一個免費額度可用的 <strong>Firebase 雲端專案</strong>。完成後邀請朋友只需傳連結，朋友不必操作這些設定。</p><ol class="setup-steps"><li>開啟 <a target="_blank" rel="noopener" href="https://console.firebase.google.com/">Firebase 控制台 ↗</a>，建立專案，接著新增 <strong>網頁應用程式 &lt;/&gt;</strong>。</li><li>在 <strong>Authentication → Sign-in method</strong> 開啟「匿名」登入。</li><li>在 <strong>Firestore Database</strong> 建立資料庫（正式模式），開啟「規則」，將壓縮檔內 <code>firestore.rules</code> 完整貼上並發布。</li><li>在專案設定找到網頁 App 的 <strong>firebaseConfig</strong>，整段貼入下方。按下「連結」後即可建立雲端旅程。</li></ol><div class="linknote">請務必設定安全規則，不要使用「任何人皆可讀寫」的測試規則。雲端共編需要網路，Firebase 有免費用量及可能的計費限制。</div><form id="configForm" class="fields" style="margin-top:17px"><div class="field"><label for="fConfig">Firebase 設定（貼上整段 firebaseConfig）</label><textarea id="fConfig" style="min-height:145px" required spellcheck="false" placeholder='const firebaseConfig = {\n  apiKey: "...",\n  authDomain: "...",\n  projectId: "...",\n  appId: "..."\n};'>${config?esc(JSON.stringify(config,null,2)):''}</textarea><div class="hint">貼上 Firebase 控制台產生的設定，不是私人金鑰、Service account JSON 或資料庫規則。</div></div>${buttons('連結 Firebase')}</form>`);}
-function parseConfig(raw){let c=null;try{c=JSON.parse(raw);}catch{}
- if(!c){c={};for(const key of ['apiKey','authDomain','projectId','appId','messagingSenderId','storageBucket','measurementId','databaseURL']){const re=new RegExp('(?:["\\\']?'+key+'["\\\']?)\\s*:\\s*["\\\']([^"\\\']+)["\\\']');const m=raw.match(re);if(m)c[key]=m[1];}}
- if(!c?.apiKey||!c?.projectId||!c?.appId||!c?.authDomain||!/^[-\w.]+$/.test(c.projectId))throw new Error('設定缺少 apiKey、authDomain、projectId 或 appId');return c;
-}
-const encodeConfig=c=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(c)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-const decodeConfig=x=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(x.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-x.length%4)%4)),c=>c.charCodeAt(0))));
-function hashJoin(){const p=new URLSearchParams(location.hash.replace(/^#/,''));return {code:p.get('join'),config:p.get('cfg')};}
-// iOS 主畫面 PWA 與 Safari 的 IndexedDB/localStorage 互相隔離。
-// WebKit iOS 17.2+ 僅在「加入主畫面」當下複製 cookies，因此只在邀請頁
-// 暫存有期限的邀請資訊，第一次從新裝的 PWA 開啟時用來取得獨立的 Firebase 成員身分。
-// 這不是登入身分共用；PWA 會以新匿名成員加入同一旅程。
-const HANDOFF_COOKIE='tjournal_join_v23';
-function saveInstallHandoff(code,cfg){
- if(!code||!cfg||location.protocol!=='https:')return;
- try {
-  const value=encodeURIComponent(JSON.stringify({code,cfg}));
-  // 單一 Cookie 上限一般為 4KB，超過便不存，仍可用貼上邀請連結功能。
-  if(value.length>3500)return;
-  document.cookie=`${HANDOFF_COOKIE}=${value}; Max-Age=7200; Path=/; SameSite=Lax; Secure`;
- }catch(e){console.warn('無法準備主畫面邀請資訊',e);}
-}
-function readInstallHandoff(){
- try {
-  const entry=document.cookie.split('; ').find(v=>v.startsWith(HANDOFF_COOKIE+'='));
-  if(!entry)return null;
-  const data=JSON.parse(decodeURIComponent(entry.slice(HANDOFF_COOKIE.length+1)));
-  if(typeof data?.code!=='string'||typeof data?.cfg!=='string'||!data.code||!data.cfg)return null;
-  return data;
- }catch{return null;}
-}
-function clearInstallHandoff(){document.cookie=`${HANDOFF_COOKIE}=; Max-Age=0; Path=/; SameSite=Lax; Secure`;}
-const initialInvite=hashJoin();
-// 收到好友邀請的當下寫入暫存 Cookie，必須在 Safari「加入主畫面」前完成。
-if(initialInvite.code && initialInvite.config)saveInstallHandoff(initialInvite.code,initialInvite.config);
-// 僅在沒有雲端設定的新安裝環境使用 Cookie，避免覆蓋舊旅程或既有帳號。
-let cookieHandoff=null;
-
-function inviteLink(code){
- // LINE 官方支援 openExternalBrowser=1，讓聊天室連結由 Safari/Chrome 開啟。
- // 邀請代碼維持在 URL fragment，避免它在伺服器請求中曝光。
- const u=new URL(location.origin+location.pathname);
- u.searchParams.set('openExternalBrowser','1');
- u.hash=new URLSearchParams({join:code,cfg:encodeConfig(config)}).toString();
- return u.toString();
-}
-async function connect(c){if(busy)return;busy=true;setNotice('','⏳ 連接雲端中','正在驗證設定與匿名登入…','請稍候');$('noticeAction').disabled=true;
- try{
-  config=c;localStorage.setItem(KEY_CONFIG,JSON.stringify(c));
-  if(fbApp){await deleteApp(fbApp);fbApp=null;}
-  fbApp=initializeApp(c);auth=getAuth(fbApp);db=getFirestore(fbApp);
-  // 等 Firebase 完成讀取同一瀏覽器內保存的匿名身分，再決定是否建立新身分。
-  await auth.authStateReady();
-  if(!auth.currentUser)await signInAnonymously(auth);
-  user=auth.currentUser;
-  if(!user)throw new Error('匿名登入尚未完成');
-  tripIds=readJson('travel-journal-trips-'+c.projectId,[]);if(!Array.isArray(tripIds))tripIds=[];
-  tripNames=readJson('travel-journal-tripnames-'+c.projectId,{});
-  connected=true;
-  const {code:directCode}=hashJoin();
-  const code=directCode || (cookieHandoff && !directCode ? cookieHandoff.code : null);
-  // 保留完整邀請連結（包含 #join 和 #cfg）：
-  // LINE 內建瀏覽器「在 Safari 開啟」時必須帶著這段資訊，否則不同瀏覽器的新匿名身分看不到旅程。
-  const invitedTripId=code?await joinByInvite(code):null;
-  const selected=new URLSearchParams(location.search).get('trip');
-  // 邀請連結優先開啟它的旅程，避免使用者本機保存的舊旅程搶先顯示。
-  if(invitedTripId)await selectTrip(invitedTripId);
-  // 主畫面 PWA 已經擁有自己的匿名登入及旅程清單後，不再需要邀請暫存資訊。
-  if(invitedTripId && cookieHandoff && !directCode){
-   clearInstallHandoff();
-   cookieHandoff=null;
-  }
-  else if(selected&&tripIds.includes(selected))await selectTrip(selected);
-  else if(tripIds.length)await selectTrip(tripIds[0]);
-  renderMode();closeModal();toast('共編雲端已連線');
- }catch(e){connected=false;setNotice('error','⚠️ 雲端連線未完成','請確認 Firebase 匿名登入、資料庫及設定。','重新設定');fail(e,'連線未完成');}
- finally{busy=false;$('noticeAction').disabled=false;}
-}
-async function joinByInvite(code){const invite=await getDoc(doc(db,'invites',code));if(!invite.exists())throw new Error('邀請連結不存在或已失效');const tripId=invite.data().tripId;
- if(!tripId||typeof tripId!=='string')throw new Error('邀請資料格式不正確');
- // 同一瀏覽器再次用邀請網址開啟時，保留既有匿名成員資料，避免反覆寫入而觸發權限拒絕。
- const memberRef=doc(db,'trips',tripId,'members',user.uid);
- if(!(await getDoc(memberRef)).exists()){
-  await setDoc(memberRef,{role:'editor',inviteCode:code,joinedAt:serverTimestamp()});
- }
- rememberTrip(tripId,'朋友的旅程');
- const pos=tripIds.indexOf(tripId);if(pos>0){tripIds.splice(pos,1);tripIds.unshift(tripId);saveTrips();}
- return tripId;
-}
+function setupModal(){connect();}
+function hashJoin(){return {code:new URLSearchParams(location.hash.slice(1)).get('join')};}
+function inviteLink(code){const u=new URL(location.origin);u.searchParams.set('openExternalBrowser','1');u.hash=new URLSearchParams({join:code});return u.toString();}
+async function connect(){if(busy)return;busy=true;try{config={projectId:'Cloudflare D1'};db={path:[]};const result=await api('session');user={uid:result.uid};tripIds=result.trips.map(x=>x.id);tripNames=Object.fromEntries(result.trips.map(x=>[x.id,x.title]));connected=true;const code=hashJoin().code;let selected;if(code){selected=(await api('join',{code})).tripId;rememberTrip(selected,'朋友的旅程');}if(selected||tripIds.length)await selectTrip(selected||tripIds[0]);renderMode();closeModal();}catch(e){connected=false;renderMode();fail(e,'雲端連線未完成');}finally{busy=false;}}
 async function selectTrip(id){if(dragState){dragState=null;pendingRerender=false;}sortExpanded.clear();unsubs.forEach(f=>{try{f();}catch{}});unsubs=[];currentTripId=id;ledger=[];ledgerReady=false;state=emptyState();memberCount=0;renderMode();renderTripBar();
  const trip=doc(db,'trips',id);
  unsubs.push(onSnapshot(collection(trip,'expenses'),snap=>{if(currentTripId!==id)return;ledger=snap.docs.map(d=>({id:d.id,...d.data()}));ledgerReady=true;if($('ledgerView'))ledgerModal();},e=>{ledgerReady=false;fail(e,'讀取分帳');}));
@@ -296,14 +208,14 @@ function joinInviteModal(){
 function joinLinkFromInput(raw){
  let url;
  try{url=new URL(raw.trim());}catch{throw Error('請貼上完整的共編邀請網址');}
- if((url.origin!==location.origin && url.origin!=='https://meek-speculoos-33d782.netlify.app') || !new URLSearchParams(url.hash.replace(/^#/, '')).get('join')){
+ if(url.origin!==location.origin || !new URLSearchParams(url.hash.replace(/^#/, '')).get('join')){
   throw Error('邀請網址必須是目前網站的連結，且包含 #join= 邀請資訊');
  }
  // 舊版 #join 邀請連結也可改由系統瀏覽器開啟。
  url.searchParams.set('openExternalBrowser','1');
  return location.origin+location.pathname+url.search+url.hash;
 }
-function settingsModal(){modal('設定與備份',`<div class="actions-menu"><button class="action-row" data-action="join-invite"><span class="lead">🔗</span><span>使用共編連結重新加入<small>LINE、Safari、桌面 APP 行程沒出現時使用</small></span></button><button class="action-row" data-action="export"><span class="lead">💾</span><span>匯出備份<small>儲存目前旅程的日期、地點和行程</small></span></button><button class="action-row" data-action="import"><span class="lead">📂</span><span>匯入舊版／JSON 備份<small>可選覆蓋、合併或建立新旅程</small></span></button><button class="action-row" data-action="copy-text"><span class="lead">📋</span><span>複製文字行程<small>可貼到 LINE 群組</small></span></button><button class="action-row" data-action="print"><span class="lead">🖨️</span><span>列印或儲存 PDF<small>整理成紙本行程</small></span></button>${!connected?'<button class="action-row" data-action="setup"><span class="lead">☁️</span><span>啟用 Firebase 雲端共編<small>讓朋友一起修改行程</small></span></button>':''}</div><p class="hint" style="margin-top:18px;line-height:1.9">${connected?'目前連線到 '+esc(config.projectId)+'。任何已加入成員可修改本旅程。匿名身分儲存在目前瀏覽器；換瀏覽器或清除網站資料後，請使用有效的邀請連結重新加入。':'這是本機預覽，尚未啟用朋友即時同步。'}</p>`);}
+function settingsModal(){modal('設定與備份',`<div class="actions-menu"><button class="action-row" data-action="join-invite"><span class="lead">🔗</span><span>使用共編連結重新加入<small>LINE、Safari、桌面 APP 行程沒出現時使用</small></span></button><button class="action-row" data-action="export"><span class="lead">💾</span><span>匯出備份<small>儲存目前旅程的日期、地點和行程</small></span></button><button class="action-row" data-action="import"><span class="lead">📂</span><span>匯入舊版／JSON 備份<small>可選覆蓋、合併或建立新旅程</small></span></button><button class="action-row" data-action="copy-text"><span class="lead">📋</span><span>複製文字行程<small>可貼到 LINE 群組</small></span></button><button class="action-row" data-action="print"><span class="lead">🖨️</span><span>列印或儲存 PDF<small>整理成紙本行程</small></span></button>${!connected?'<button class="action-row" data-action="setup"><span class="lead">☁️</span><span>啟用 Cloudflare 雲端共編<small>讓朋友一起修改行程</small></span></button>':''}</div><p class="hint" style="margin-top:18px;line-height:1.9">${connected?'目前連線到 '+esc(config.projectId)+'。任何已加入成員可修改本旅程。匿名身分儲存在目前瀏覽器；換瀏覽器或清除網站資料後，請使用有效的邀請連結重新加入。':'這是本機預覽，尚未啟用朋友即時同步。'}</p>`);}
 
 // Atomic reorder: update the optional sortOrder field in all affected documents of the day.
 async function setDayOrder(dayId,ids){
@@ -323,7 +235,7 @@ async function setDayOrder(dayId,ids){
  }catch(e){
   for(const prev of old){const row=state.plans.find(p=>p.id===prev.id);if(!row)continue;if(prev.order===undefined)delete row.sortOrder;else row.sortOrder=prev.order;}
   render();
-  if(e?.code==='permission-denied')toast('排序無法儲存：請先發布 ZIP 內 V2.4 Firebase 安全規則');
+  if(e?.code==='permission-denied')toast('排序無法儲存：請先發布 ZIP 內 V2.4 Cloudflare 安全規則');
   else fail(e,'排序儲存失敗');
  }
 }
@@ -404,7 +316,7 @@ const expenseRows=()=>connected?ledger:localLedger();
 const money=n=>new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2}).format(n/100);
 const cats=['餐飲','住宿','交通','門票','購物','其他','結清轉帳'];
 function balances(rows){const b={};for(const r of rows){b[r.payer]=(b[r.payer]||0)+r.total;for(const x of r.shares)b[x.name]=(b[x.name]||0)-x.cents;}return b;}
-function ledgerModal(){if(connected&&!ledgerReady){toast('分帳尚未載入，請確認新版 Firebase 規則');return;}const rows=expenseRows(),b=balances(rows),deb=Object.entries(b).filter(x=>x[1]<0).map(([n,v])=>[n,-v]),cred=Object.entries(b).filter(x=>x[1]>0),settle=[];let i=0,j=0;while(i<deb.length&&j<cred.length){let n=Math.min(deb[i][1],cred[j][1]);settle.push(`${deb[i][0]} → ${cred[j][0]}：NT$ ${money(n)}`);deb[i][1]-=n;cred[j][1]-=n;if(!deb[i][1])i++;if(!cred[j][1])j++;}const total=rows.filter(r=>r.category!=='結清轉帳').reduce((n,r)=>n+r.total,0);modal('旅遊分帳',`<div id="ledgerView"><div class="stat"><div class="amount">NT$ ${money(total)}</div><div class="caption">旅費總額（不含結清轉帳）</div></div><p class="helper">${connected?'雲端即時同步':'本機記帳'} · 正數為應收，負數為應付</p>${Object.entries(b).map(([n,v])=>`<p>${esc(n)}：NT$ ${money(v)}</p>`).join('')}<h3>結算建議</h3>${settle.length?settle.map(x=>`<p>${esc(x)}</p>`).join(''):'<p>目前無待結清款項</p>'}<button class="btn primary" data-action="expense-new">＋ 新增支出／結清</button> <button class="btn" data-action="expense-export">匯出分帳 JSON</button><h3>消費明細</h3>${[...rows].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<div class="plan"><div><strong>${esc(r.title)}</strong><p>${esc(r.date)} · ${esc(r.category)} · ${esc(r.payer)} 付款</p><p>${esc(r.currency)} ${esc(r.amount)} × ${esc(r.rate)} = NT$ ${money(r.total)}</p><small>${r.shares.map(x=>esc(x.name)+': '+money(x.cents)).join('／')}</small></div><button class="btn" data-action="expense-edit" data-id="${esc(r.id)}">編輯</button></div>`).join('')||'<p>尚無支出</p>'}</div>`);}
+function ledgerModal(){if(connected&&!ledgerReady){toast('分帳尚未載入，請確認新版 Cloudflare 規則');return;}const rows=expenseRows(),b=balances(rows),deb=Object.entries(b).filter(x=>x[1]<0).map(([n,v])=>[n,-v]),cred=Object.entries(b).filter(x=>x[1]>0),settle=[];let i=0,j=0;while(i<deb.length&&j<cred.length){let n=Math.min(deb[i][1],cred[j][1]);settle.push(`${deb[i][0]} → ${cred[j][0]}：NT$ ${money(n)}`);deb[i][1]-=n;cred[j][1]-=n;if(!deb[i][1])i++;if(!cred[j][1])j++;}const total=rows.filter(r=>r.category!=='結清轉帳').reduce((n,r)=>n+r.total,0);modal('旅遊分帳',`<div id="ledgerView"><div class="stat"><div class="amount">NT$ ${money(total)}</div><div class="caption">旅費總額（不含結清轉帳）</div></div><p class="helper">${connected?'雲端即時同步':'本機記帳'} · 正數為應收，負數為應付</p>${Object.entries(b).map(([n,v])=>`<p>${esc(n)}：NT$ ${money(v)}</p>`).join('')}<h3>結算建議</h3>${settle.length?settle.map(x=>`<p>${esc(x)}</p>`).join(''):'<p>目前無待結清款項</p>'}<button class="btn primary" data-action="expense-new">＋ 新增支出／結清</button> <button class="btn" data-action="expense-export">匯出分帳 JSON</button><h3>消費明細</h3>${[...rows].sort((a,b)=>b.date.localeCompare(a.date)).map(r=>`<div class="plan"><div><strong>${esc(r.title)}</strong><p>${esc(r.date)} · ${esc(r.category)} · ${esc(r.payer)} 付款</p><p>${esc(r.currency)} ${esc(r.amount)} × ${esc(r.rate)} = NT$ ${money(r.total)}</p><small>${r.shares.map(x=>esc(x.name)+': '+money(x.cents)).join('／')}</small></div><button class="btn" data-action="expense-edit" data-id="${esc(r.id)}">編輯</button></div>`).join('')||'<p>尚無支出</p>'}</div>`);}
 function expenseForm(id){const r=expenseRows().find(x=>x.id===id);const names=Object.keys(balances(expenseRows()));modal(r?'編輯支出':'新增支出／結清',`<form id="expenseForm" class="fields" data-id="${esc(id||'')}"><label>名稱<input id="exTitle" required maxlength="100" value="${esc(r?.title||'')}"></label><label>日期<input id="exDate" type="date" required value="${esc(r?.date||new Date().toLocaleDateString('sv-SE'))}"></label><label>分類<select id="exCat">${cats.map(c=>`<option ${r?.category===c?'selected':''}>${c}</option>`).join('')}</select></label><label>付款人（固定使用相同姓名）<input id="exPayer" required maxlength="40" value="${esc(r?.payer||names[0]||'')}"></label><label>幣別<select id="exCurrency">${['TWD','JPY','KRW','USD','EUR','HKD','THB','CNY','AUD','SGD','GBP'].map(c=>`<option ${r?.currency===c?'selected':''}>${c}</option>`).join('')}</select></label><label>原幣金額<input id="exAmount" type="number" min="0.01" step="any" required value="${esc(r?.amount||'')}"></label><label>每 1 原幣折合台幣（手動輸入）<input id="exRate" type="number" min="0.000001" step="any" required value="${esc(r?.rate||1)}"></label><label>分帳方式<select id="exMode"><option value="equal">平均分帳／個人支出</option><option value="custom" ${r?'selected':''}>指定台幣金額</option></select></label><label>分攤人（每行一人；指定金額時填 姓名:台幣金額）<textarea id="exNames" required rows="4">${esc(r?r.shares.map(x=>x.name+':'+x.cents/100).join('\n'):names.join('\n'))}</textarea></label><p class="hint">個人支出只填付款人；結清轉帳請選「結清轉帳」，付款人填實際轉出者，分攤人只填收款者。台幣匯率固定為 1。</p>${buttons()}${r?`<button type="button" class="btn" data-action="expense-delete" data-id="${esc(id)}">刪除支出</button>`:''}</form>`);}
 async function saveExpense(f){const val=id=>$(id).value.trim(),payer=val('exPayer'),currency=val('exCurrency'),amount=Number(val('exAmount')),rate=currency==='TWD'?1:Number(val('exRate')),total=Math.round(amount*rate*100),custom=val('exMode')==='custom',lines=val('exNames').split(/\n/).map(x=>x.trim()).filter(Boolean);if(!payer||!val('exTitle')||!Number.isSafeInteger(total)||total<=0||total>100000000000||!lines.length||lines.length>30)throw Error('請確認金額及分攤人');const shares=lines.map((x,i)=>{const [name,v]=x.split(':');return {name:name.trim(),cents:custom?Math.round(Number(v)*100):Math.floor(total/lines.length)+(i<total%lines.length?1:0)};});if(shares.some(x=>!x.name||x.name.length>40||!Number.isSafeInteger(x.cents)||x.cents<0)||new Set(shares.map(x=>x.name)).size!==shares.length||shares.reduce((n,x)=>n+x.cents,0)!==total)throw Error('姓名不得重複，指定金額合計須等於台幣總額');const id=f.dataset.id||uid(),r={title:val('exTitle'),date:val('exDate'),category:val('exCat'),payer,currency,amount,rate,total,shares};if(r.category==='結清轉帳'&&(shares.length!==1||shares[0].name===payer))throw Error('結清轉帳須指定一位不同的收款人');if(connected){if(!currentTripId||!ledgerReady)throw Error('旅程尚未載入');await setDoc(doc(db,'trips',currentTripId,'expenses',id),r);ledger=[...ledger.filter(x=>x.id!==id),{id,...r}];}else localStorage.setItem('travel-journal-expenses-v3',JSON.stringify([...localLedger().filter(x=>x.id!==id),{id,...r}]));ledgerModal();toast('已儲存分帳');}
 async function expenseDelete(id){if(!confirm('確定刪除此筆支出？'))return;if(connected){await deleteDoc(doc(db,'trips',currentTripId,'expenses',id));ledger=ledger.filter(x=>x.id!==id);}else localStorage.setItem('travel-journal-expenses-v3',JSON.stringify(localLedger().filter(x=>x.id!==id)));ledgerModal();}
@@ -429,22 +341,7 @@ $('addDateDesktop').addEventListener('click',()=>dateModal());$('addDateMobile')
 $('newTripBtn').addEventListener('click',()=>tripModal(true));$('createFirstTrip').addEventListener('click',()=>tripModal(true));$('tripSelect').addEventListener('change',e=>selectTrip(e.target.value));
 $('closeModal').addEventListener('click',closeModal);$('modalOverlay').addEventListener('click',e=>{if(e.target.id==='modalOverlay')closeModal();});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});document.addEventListener('click',handleClick);document.addEventListener('submit',handleSubmit);
 $('importInput').addEventListener('change',e=>{importBackup(e.target.files?.[0]);e.target.value='';});
-const hash=hashJoin();let loadedConfig=readJson(KEY_CONFIG,null);
-if(hash.config){try{loadedConfig=parseConfig(JSON.stringify(decodeConfig(hash.config)));}catch(e){fail(e,'無法讀取邀請連結');}}
-// 首次打開主畫面 Web App 時，localStorage 不會從 Safari 複製。
-// 如果 URL 已無 #join，改用安裝瞬間複製過來的短期 Cookie 還原邀請。
-if(!loadedConfig && !hash.code){
- const stored=readInstallHandoff();
- if(stored){
-  try{
-   loadedConfig=parseConfig(JSON.stringify(decodeConfig(stored.cfg)));
-   cookieHandoff=stored;
-  }catch(e){console.warn('主畫面還原邀請資料失敗',e);}
- }
-}
-renderMode();
-if(loadedConfig)connect(loadedConfig);
-
+renderMode();connect();
 if('serviceWorker' in navigator && location.protocol==='https:') {
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 }

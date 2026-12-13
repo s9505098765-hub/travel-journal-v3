@@ -1,0 +1,11 @@
+name = "travel-journal-v3"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api"]
+[[d1_databases]]
+binding = "DB"
+database_name = "travel-journal-db"
+database_id = "b3daa93f-e449-490e-b38c-459398cfe373"
